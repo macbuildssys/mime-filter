@@ -92,7 +92,7 @@ Trust or block downloads from a specific website, overriding the general Allowli
 | **Block** | Every download from this site is blocked. |
 | **Only types** | Only the MIME types you list are allowed from this site. |
 
-A rule for `example.com` also covers its subdomains, and the most specific host wins if more than one matches. It's checked against the download's own URL, its final URL after redirects, and the page that started the download, so trusting a download page still works even if it hands off to a different mirror to serve the actual file. A website rule always takes priority over Docs only and the Allowlist/Denylist.
+A rule for `example.com` also covers its subdomains, and the most specific host wins if more than one matches. When the file and the link are on two different websites that both have a rule, the strictest one wins: Block, then Only types, then Trust. It's checked against the download's own URL, its final URL after redirects, and the page that started the download, so trusting a download page still works even if it hands off to a different mirror to serve the actual file. A website rule always takes priority over Docs only and the Allowlist/Denylist.
 
 ### Log
 

@@ -411,6 +411,7 @@ const ALLOWED_MIME_TYPES = [
   'application/x-authorware-seg',
   'application/x-bcpio',
   'application/x-bittorrent',
+  'application/x-blender',
   'application/x-bzip',
   'application/x-bzip2',
   'application/x-cdlink',
@@ -566,6 +567,7 @@ const ALLOWED_MIME_TYPES = [
   'image/vnd.wap.wbmp',
   'image/vnd.xiff',
   'image/webp',
+  'image/x-3ds',
   'image/x-adobe-dng',
   'image/x-canon-cr2',
   'image/x-canon-crw',
@@ -599,8 +601,17 @@ const ALLOWED_MIME_TYPES = [
   'image/x-xpixmap',
   'image/x-xwindowdump',
   'message/rfc822',
+  'model/3mf',
+  'model/fbx',
+  'model/gltf+json',
+  'model/gltf-binary',
   'model/iges',
   'model/mesh',
+  'model/mtl',
+  'model/obj',
+  'model/ply',
+  'model/stl',
+  'model/vnd.collada+xml',
   'model/vnd.dwf',
   'model/vnd.gdl',
   'model/vnd.gtw',
@@ -637,11 +648,18 @@ const ALLOWED_MIME_TYPES = [
   'text/vnd.wap.wmlscript',
   'text/x-asm',
   'text/x-c',
+  'text/x-csharp',
+  'text/x-dart',
   'text/x-fortran',
+  'text/x-go',
   'text/x-java-source',
+  'text/x-kotlin',
   'text/x-pascal',
   'text/x-python',
+  'text/x-rust',
+  'text/x-scala',
   'text/x-setext',
+  'text/x-swift',
   'text/x-uuencode',
   'text/x-vcalendar',
   'text/x-vcard',
@@ -727,7 +745,17 @@ var MAGIC_SIGNATURES = [
   { bytes: 'ffd8ff',         mime: 'image/jpeg',                     label: 'JPEG Image'              },
   { bytes: '89504e47',       mime: 'image/png',                      label: 'PNG Image'               },
   { bytes: '47494638',       mime: 'image/gif',                      label: 'GIF Image'               },
-  { bytes: '52494646',       mime: 'audio/wav',                      label: 'WAV Audio'               },
+  { bytes: '4b617964617261204642582042696e617279', mime: 'model/fbx', label: 'FBX 3D Model'          },
+  { bytes: '676c5446',       mime: 'model/gltf-binary',              label: 'glTF Binary 3D Model'    },
+  { bytes: '424c454e4445522d', mime: 'application/x-blender',        label: 'Blender File'            },
+  { bytes: '424c454e4445525f', mime: 'application/x-blender',        label: 'Blender File'            },
+  { bytes: '424c454e44455231', mime: 'application/x-blender',        label: 'Blender File'            },
+  { bytes: '706c790a',       mime: 'model/ply',                      label: 'PLY 3D Model'            },
+  { bytes: '706c790d',       mime: 'model/ply',                      label: 'PLY 3D Model'            },
+  // WAV, WebP and AVI all start with RIFF. The real type follows at byte 8
+  { bytes: '52494646', form: '57415645', mime: 'audio/wav',          label: 'WAV Audio'               },
+  { bytes: '52494646', form: '57454250', mime: 'image/webp',         label: 'WebP Image'              },
+  { bytes: '52494646', form: '41564920', mime: 'video/x-msvideo',    label: 'AVI Video'               },
   { bytes: '494433',         mime: 'audio/mpeg',                     label: 'MP3 Audio'               },
   { bytes: 'fffb',           mime: 'audio/mpeg',                     label: 'MP3 Audio'               },
   { bytes: '664c6143',       mime: 'audio/flac',                     label: 'FLAC Audio'              },
@@ -787,6 +815,7 @@ var ZIP_CONTAINER_TYPES = {
   jar:  'application/java-archive',
   apk:  'application/vnd.android.package-archive',
   xpi:  'application/x-xpinstall',
+  '3mf': 'model/3mf',
 };
 var OLE_CONTAINER_TYPES = {
   xls: 'application/vnd.ms-excel',
@@ -802,6 +831,10 @@ function refineContainerType(found, filenameHint) {
   }
   if (found.mime === 'application/msword' && OLE_CONTAINER_TYPES[ext]) {
     return { bytes: found.bytes, mime: OLE_CONTAINER_TYPES[ext], label: 'Old Office file or installer' };
+  }
+  // Blender can save its files compressed with gzip
+  if (found.mime === 'application/gzip' && ext === 'blend') {
+    return { bytes: found.bytes, mime: 'application/x-blender', label: 'Blender File' };
   }
   return found;
 }
@@ -841,9 +874,10 @@ function decodeDataUrlBytes(url) {
 *  canonical name — but real servers still send the legacy name constantly.
 *  Without this map, a download declared with the legacy alias would never
 *  match a rule written against the canonical name, even though they're the
-*  exact same format. Applied to the *declared* type only, before any
-*  comparison against a magic-byte or filename-derived result — those are
-*  already canonical by construction.
+*  exact same format. Applied to the declared type before any comparison
+*  against a magic-byte or filename-derived result (those are already
+*  canonical by construction), and to the rules themselves in matchesMime,
+*  so a rule written with an older name works too.
 */
 var MIME_ALIASES = {
   'application/csv':               'text/csv',
@@ -872,6 +906,15 @@ var MIME_ALIASES = {
   'application/x-rar':             'application/vnd.rar',
   'application/x-rar-compressed':  'application/vnd.rar',
   'image/svg':                     'image/svg+xml',
+  'text/x-java-source':            'text/x-java',
+  'text/x-script.python':          'text/x-python',
+  'audio/x-wav':                   'audio/wav',
+  'audio/vnd.wav':                 'audio/wav',
+  'audio/wave':                    'audio/wav',
+  'audio/x-pn-wav':                'audio/wav',
+  'video/avi':                     'video/x-msvideo',
+  'video/msvideo':                 'video/x-msvideo',
+  'video/vnd.avi':                 'video/x-msvideo',
 };
 
 // Normalizes a declared MIME type through MIME_ALIASES. A no-op for anything not in the map.
@@ -978,10 +1021,24 @@ function getExtension(name) {
   return match ? match[1].toLowerCase() : '';
 }
 
+/* 3D files that can have content that says nothing about the format, such as
+*  a binary STL. For a normal web download the name is only used when the
+*  content was not recognised and the website gave no exact type.
+*/
+var MODEL_EXTENSION_MIME_MAP = {
+  stl:   'model/stl',
+  fbx:   'model/fbx',
+  glb:   'model/gltf-binary',
+  blend: 'application/x-blender',
+  ply:   'model/ply',
+  '3ds': 'image/x-3ds',
+  '3mf': 'model/3mf',
+};
+
 function mimeFromFilename(filename) {
   if (!filename) return null;
   var ext = getExtension(filename);
-  return EXT_MIME_MAP[ext] || null;
+  return EXT_MIME_MAP[ext] || MODEL_EXTENSION_MIME_MAP[ext] || null;
 }
 
 /*
@@ -1002,7 +1059,7 @@ var EXTENSION_EXPECTS = {
   rtf:  ['application/rtf'],
   png:  ['image/'], jpg: ['image/'], jpeg: ['image/'], gif: ['image/'],
   bmp:  ['image/'], ico: ['image/'], tif: ['image/'], tiff: ['image/'],
-  webp: ['image/', 'audio/wav'],           // WebP files start with RIFF, the same as WAV
+  webp: ['image/'],
   zip:  ['application/zip'],
   docx: OFFICE_TYPES, xlsx: OFFICE_TYPES, pptx: OFFICE_TYPES,
   doc:  OFFICE_TYPES, xls: OFFICE_TYPES, ppt: OFFICE_TYPES,
@@ -1021,7 +1078,7 @@ var EXTENSION_EXPECTS = {
   mp3:  ['audio/'], wav: ['audio/'], flac: ['audio/'],
   ogg:  ['audio/', 'video/'], oga: ['audio/', 'video/'], opus: ['audio/', 'video/'],
   m4a:  ['audio/', 'video/'], mp4: ['audio/', 'video/'], mov: ['audio/', 'video/'],
-  avi:  ['audio/wav', 'video/'],           // AVI files start with RIFF too
+  avi:  ['video/'],
   mpg:  ['video/'], mpeg: ['video/'],
 };
 
@@ -1087,7 +1144,8 @@ function isGenericMime(mimeType) {
 // Returns { mime, reportedMime } — reportedMime is only set (and differs from mime) when an override actually happened, so callers can log/note it.
 function resolveEffectiveMime(mimeType, filenameOrUrl) {
   if (!isGenericMime(mimeType)) return { mime: mimeType, reportedMime: null };
-  var extMime = mimeFromFilename(filenameOrUrl);
+  // The 3D map is left out here on purpose, because content that was recognised must win over those names
+  var extMime = EXT_MIME_MAP[getExtension(filenameOrUrl)];
   if (extMime && extMime !== mimeType.toLowerCase()) {
     return { mime: extMime, reportedMime: mimeType };
   }
@@ -1170,12 +1228,102 @@ var TEXT_EXTENSION_MIME_MAP = {
   java: { mime: 'text/x-java',               label: 'Java Source' },
   c:    { mime: 'text/x-c',                  label: 'C Source' },
   h:    { mime: 'text/x-c',                  label: 'C Header' },
-  cc:   { mime: 'text/x-c',                  label: 'C++ Source' },
-  cpp:  { mime: 'text/x-c',                  label: 'C++ Source' },
-  cxx:  { mime: 'text/x-c',                  label: 'C++ Source' },
-  hpp:  { mime: 'text/x-c',                  label: 'C++ Header' },
+  cc:   { mime: 'text/x-c++',                label: 'C++ Source' },
+  cpp:  { mime: 'text/x-c++',                label: 'C++ Source' },
+  cxx:  { mime: 'text/x-c++',                label: 'C++ Source' },
+  hpp:  { mime: 'text/x-c++',                label: 'C++ Header' },
   lua:  { mime: 'text/x-lua',                label: 'Lua Script' },
+  go:   { mime: 'text/x-go',                label: 'Go Source' },
+  rs:   { mime: 'text/x-rust',              label: 'Rust Source' },
+  kt:   { mime: 'text/x-kotlin',            label: 'Kotlin Source' },
+  swift:{ mime: 'text/x-swift',             label: 'Swift Source' },
+  cs:   { mime: 'text/x-csharp',            label: 'C# Source' },
+  scala:{ mime: 'text/x-scala',             label: 'Scala Source' },
+  dart: { mime: 'text/x-dart',              label: 'Dart Source' },
+  // 3D files that are often plain text inside
+  fbx:  { mime: 'model/fbx',                label: 'FBX 3D Model' },
+  dae:  { mime: 'model/vnd.collada+xml',    label: 'Collada 3D Model' },
+  gltf: { mime: 'model/gltf+json',          label: 'glTF 3D Model' },
+  ply:  { mime: 'model/ply',                label: 'PLY 3D Model' },
+  obj:  { mime: 'model/obj',                label: 'Wavefront 3D Object' },
+  mtl:  { mime: 'model/mtl',                label: 'Wavefront 3D Material' },
+  stl:  { mime: 'model/stl',                label: 'STL 3D Model' },
+  wrl:  { mime: 'model/vrml',               label: 'VRML 3D Scene' },
 };
+
+/*
+  WRONG LABELS: the content decides, not the label.
+
+  Says whether the content proves the label from the website wrong. Honest
+  files must not be flagged: a Word or EPUB file is a ZIP file inside, for
+  example. Used both when a download starts and when the finished file is
+  checked, so the two can never disagree.
+*/
+var PROGRAM_LABELS = {
+  'application/x-msdownload':     ['application/vnd.microsoft.portable-executable', 'application/x-msdos-program', 'application/x-dosexec', 'application/x-ms-dos-executable', 'application/x-exe', 'application/exe'],
+  'application/x-executable':     ['application/x-elf', 'application/x-sharedlib', 'application/x-pie-executable', 'application/x-object', 'application/vnd.appimage', 'application/x-appimage', 'application/x-iso9660-appimage'],
+  'application/java-vm':          ['application/x-java-class', 'application/x-java-vm', 'application/x-mach-binary'],
+  'application/x-debian-package': ['application/vnd.debian.binary-package', 'application/x-deb'],
+  'application/x-rpm':            ['application/x-redhat-package-manager'],
+  'application/x-msi':            ['application/x-ms-installer', 'application/x-msdownload'],
+};
+var OFFICE_LABEL     = /^application\/(msword$|vnd\.ms-(word|excel|powerpoint)|vnd\.openxmlformats-officedocument\.)/;
+var ZIP_INSIDE_LABEL = /^application\/(vnd\.oasis\.opendocument\.|epub\+zip$|java-archive$|vnd\.android\.package-archive$|x-xpinstall$|vnd\.apple\.(pages|numbers|keynote)$)/;
+var SIGNED_LABELS    = new Set(MAGIC_SIGNATURES.concat(DEEP_SIGNATURES).map(function(sig) { return sig.mime; }));
+var TEXT_LABELS      = new Set(Object.values(TEXT_EXTENSION_MIME_MAP).map(function(entry) { return entry.mime; }));
+
+// Content types that are normal for a binary label, or null when the label is not known here
+function normalContentFor(label) {
+  if (OFFICE_LABEL.test(label)) return ['application/zip', 'application/msword', 'application/rtf'];
+  if (ZIP_INSIDE_LABEL.test(label)) return ['application/zip'];
+  // The browser may unpack a tar.gz while it is being read, so either one can show up for the other
+  if (label === 'application/x-tar' || label === 'application/gzip') return ['application/x-tar', 'application/gzip'];
+  return SIGNED_LABELS.has(label) ? [label] : null;
+}
+
+// A label ending in +xml, +json or +zip names a format built on that content, so the two agree
+function isBuiltOn(label, content) {
+  var base = /\+(xml|json|zip)$/.exec(label);
+  if (base && content === 'application/' + base[1]) return true;
+  return label === 'model/3mf' && content === 'application/zip';
+}
+
+// The type of the signature itself, before a file name refined "zip" into "Word file"
+function signatureMime(sniffed) {
+  var signature = MAGIC_SIGNATURES.find(function(sig) { return sig.bytes === sniffed.bytes && sig.form === sniffed.form; });
+  return signature ? signature.mime : sniffed.mime.toLowerCase();
+}
+
+function contentContradictsLabel(declaredMime, sniffed) {
+  var detected = sniffed.mime.toLowerCase();
+  if (!declaredMime || declaredMime === detected) return false;
+  if (isBuiltOn(declaredMime, detected)) return false;
+
+  if (PROGRAM_LABELS[detected]) return !PROGRAM_LABELS[detected].includes(declaredMime);
+  if (declaredMime.split('/')[0] !== detected.split('/')[0]) return true;
+
+  var normal = normalContentFor(declaredMime);
+  if (normal) return !normal.includes(signatureMime(sniffed));
+  // A label for a text format, such as JSON, on a file with a binary signature
+  return 'bytes' in sniffed && TEXT_LABELS.has(declaredMime);
+}
+
+/* The type the rules are applied to once the content is known. Normally that
+*  is what the content shows. The label is kept only when the content agrees
+*  with it and cannot say more by itself, such as a Word file from an address
+*  with no file ending, which only shows up as a ZIP.
+*/
+function typeToJudge(declaredMime, sniffed, filename) {
+  var detected = sniffed.mime.toLowerCase();
+  if (!declaredMime || isGenericMime(declaredMime) || contentContradictsLabel(declaredMime, sniffed)) return detected;
+  // A file that is openly named .zip is judged as a ZIP, whatever document its label claims
+  if (detected === 'application/zip' && getExtension(filename) === 'zip') return detected;
+  if (isBuiltOn(declaredMime, detected)) return declaredMime;
+  if (!('bytes' in sniffed)) return detected === 'text/plain' ? declaredMime : detected;
+  if (signatureMime(sniffed) !== detected) return detected;   // the file name already gave the exact type
+  var normal = normalContentFor(declaredMime);
+  return normal && normal.includes(detected) ? declaredMime : detected;
+}
 
 /* Recognises text-based formats that have no magic number (CSV, plain text,
 *  JSON, XML, HTML). Returns { mime, label } (no "bytes" key — that key marks
@@ -1199,14 +1347,22 @@ function detectTextMime(bytes, filenameHint) {
 
   var text = String.fromCharCode.apply(null, sample).replace(/^\s+/, '');
 
-  if (text.indexOf('<?xml') === 0) return { mime: 'application/xml', label: 'XML Document' };
+  // Some formats are XML or JSON inside but have a more exact name, which the file ending gives
+  var ext = getExtension(filenameHint);
+  if (text.indexOf('<?xml') === 0) {
+    if (ext === 'dae' || ext === 'svg') return TEXT_EXTENSION_MIME_MAP[ext];
+    return { mime: 'application/xml', label: 'XML Document' };
+  }
   if (/^<!doctype html/i.test(text) || /^<html/i.test(text)) return { mime: 'text/html', label: 'HTML Document' };
-  if (text.charAt(0) === '{' || text.charAt(0) === '[') return { mime: 'application/json', label: 'JSON (heuristic)' };
+  if (text.charAt(0) === '{' || text.charAt(0) === '[') {
+    if (ext === 'gltf') return TEXT_EXTENSION_MIME_MAP.gltf;
+    return { mime: 'application/json', label: 'JSON (heuristic)' };
+  }
 
   /* Confirmed plain text with no more specific structural match — check the extension map so a rule on,
    *  say, text/csv or application/x-sh actually catches the file instead of everything collapsing into one bucket.
    */
-  var extMatch = TEXT_EXTENSION_MIME_MAP[getExtension(filenameHint)];
+  var extMatch = TEXT_EXTENSION_MIME_MAP[ext];
   if (extMatch) return extMatch;
 
   // No recognised extension either bucket as generic text rather than silently staying unidentified.
@@ -1221,7 +1377,9 @@ function detectMagicMime(bytes, filenameHint) {
     return b.toString(16).padStart(2, '0');
   }).join('');
   for (var i = 0; i < MAGIC_SIGNATURES.length; i++) {
-    if (hex.indexOf(MAGIC_SIGNATURES[i].bytes) === 0) return MAGIC_SIGNATURES[i];
+    var sig = MAGIC_SIGNATURES[i];
+    // Position 16 in the hex text is byte 8
+    if (hex.startsWith(sig.bytes) && (!sig.form || hex.startsWith(sig.form, 16))) return sig;
   }
   return detectTextMime(bytes, filenameHint);
 }
@@ -1313,7 +1471,8 @@ function peekMagicBytes(url, filenameHint, callback) {
     })
     .then(function(res) {
       if (!res) return callback(null);
-      var hint = res.cdFilename || filenameHint || url;
+      // A server name with no ending says nothing, so the name the browser chose is used instead
+      var hint = getExtension(res.cdFilename) ? res.cdFilename : (filenameHint || res.cdFilename || url);
       var detected = sniffFileStart(res.bytes, hint);
       if (!detected) return callback(null);
       var out = {};
@@ -1340,10 +1499,12 @@ function getMimeRules(state) {
 
 function matchesMime(mimeType, rules) {
   if (!mimeType) return false;
-  var norm = mimeType.split(';')[0].trim().toLowerCase();
+  var norm      = mimeType.split(';')[0].trim().toLowerCase();
+  var canonical = canonicalizeMime(norm);
   return rules.some(function(rule) {
     var r = rule.trim().toLowerCase();
-    return norm === r || norm.startsWith(r);
+    // A rule may use another name for the same type, such as audio/x-wav for audio/wav
+    return norm === r || norm.startsWith(r) || canonicalizeMime(r) === canonical;
   });
 }
 
@@ -1357,7 +1518,8 @@ function isAllowed(mimeType, mode, rules) {
 
   A rule for one host — Trust (anything allowed), Block (everything
   blocked), or Only types (a specific list) — that applies to the site and
-  its subdomains. The most specific host wins when several match. A website
+  its subdomains. The most specific host wins for each site involved, and
+  between two sites the strictest rule wins (see findSiteRule). A website
   rule always takes priority over Docs only and over the allowlist/denylist.
 */
 
@@ -1409,12 +1571,29 @@ function hostMatches(host, ruleHost) {
   return host === ruleHost || host.slice(-(ruleHost.length + 1)) === '.' + ruleHost;
 }
 
-function findSiteRule(hosts, siteRules) {
+// The most specific rule (longest host) that covers one host, or null
+function ruleForHost(host, siteRules) {
   var best = null;
   (siteRules || []).forEach(function(rule) {
-    if (!rule || !rule.host) return;
-    if (!hosts.some(function(h) { return hostMatches(h, rule.host); })) return;
+    if (!rule || !rule.host || !hostMatches(host, rule.host)) return;
     if (!best || rule.host.length > best.host.length) best = rule;
+  });
+  return best;
+}
+
+/* A download can involve two sites: the one holding the file and the one with
+*  the link. If either is on Block, nothing is downloaded, however much the
+*  other one is trusted. In the same way, Only types beats Trust.
+*/
+var SITE_ACTION_STRICTNESS = { block: 3, only: 2, allow: 1 };
+
+function findSiteRule(hosts, siteRules) {
+  var best = null;
+  hosts.forEach(function(host) {
+    var rule = ruleForHost(host, siteRules);
+    if (!rule) return;
+    var gap = best ? SITE_ACTION_STRICTNESS[rule.action] - SITE_ACTION_STRICTNESS[best.action] : 1;
+    if (gap > 0 || (gap === 0 && rule.host.length > best.host.length)) best = rule;
   });
   return best;
 }
@@ -1855,6 +2034,16 @@ function onHeadersReceivedHandler(details) {
   if (decision.allowed) return {}; // let it through; onCreated logs the "allowed" entry once the download item actually exists
   if (!decision.site && cachedState.siteRules.length > 0) return {}; // could still be referrer-trusted — let onCreated decide with the real referrer
 
+  /* A vague label on a name such as model.glb or main.go says too little to
+   *  block on. The content gives the exact type, and only onCreated can read
+   *  it, so it decides. A site on Block is still stopped right here.
+   */
+  if (isGenericMime(resolved.mime) && !(decision.site && decision.site.action === 'block')) {
+    var ext   = getExtension(filenameGuess);
+    var exact = MODEL_EXTENSION_MIME_MAP[ext] || (TEXT_EXTENSION_MIME_MAP[ext] || {}).mime;
+    if (exact && exact !== resolved.mime) return {};
+  }
+
   var filename    = filenameGuess;
   var logItem     = { id: 'net-' + details.requestId, url: details.url, filename: filename };
   var overrideNote = resolved.reportedMime
@@ -1927,6 +2116,11 @@ function claimOnce(key) {
     }
     return true;
   });
+}
+
+// The real type is part of the key, so the finished file check only stays quiet about something that was already judged
+function wrongLabelKey(id, detectedMime) {
+  return 'label:' + id + ':' + detectedMime;
 }
 
 function claimDownload(item) {
@@ -2054,15 +2248,11 @@ function judgeNewDownload(downloadItem) {
 
         // A genuine binary signature is the strongest possible evidence — real bytes win over any declared type or file name, full stop.
         if (sniffed && 'bytes' in sniffed) {
-          var detected    = sniffed.mime.toLowerCase();
-          var declaredTop = declaredMime.split('/')[0];
-          var detectedTop = detected.split('/')[0];
-
-          if (declaredMime && declaredMime !== detected && declaredTop !== detectedTop) {
+          if (contentContradictsLabel(declaredMime, sniffed)) {
             spoofed    = true;
             spoofLabel = sniffed.label;
           }
-          mimeType = detected;
+          mimeType = typeToJudge(declaredMime, sniffed, pickFilename(downloadItem, sniffed.cdFilename));
           return;
         }
 
@@ -2121,8 +2311,23 @@ function judgeNewDownload(downloadItem) {
           mimeType     = resolved.mime;
           reportedMime = resolved.reportedMime;
         } else if (sniffed) {
-          // Sniffing confirmed plain text (or similar) but neither the sniff nor the file name found anything more specific — keep that result rather than the raw declared type.
-          mimeType = sniffed.mime.toLowerCase();
+          // Sniffing confirmed plain text (or similar) but neither the sniff nor the file name found anything more specific — keep that result rather than the raw declared type, unless the declared type is an exact name for that same content.
+          mimeType = typeToJudge(declaredMime, sniffed, downloadItem.filename || url);
+        } else if (!declaredMime || isGenericMime(declaredMime)) {
+          // The content says nothing and the label is missing or vague, so a 3D file can only be known by its name
+          var modelName = pickFilename(downloadItem, '');
+          var modelExt  = getExtension(modelName);
+          if (MODEL_EXTENSION_MIME_MAP[modelExt]) {
+            mimeType    = MODEL_EXTENSION_MIME_MAP[modelExt];
+            unverified  = true;
+            inferredExt = modelExt;
+          }
+        }
+      })
+      .then(function() {
+        // Remember a wrong label that was judged by its real type, so the finished file check does not log it a second time
+        if (sniffed && mimeType === sniffed.mime.toLowerCase() && contentContradictsLabel(declaredMime, sniffed)) {
+          return claimOnce(wrongLabelKey(downloadItem.id, mimeType));
         }
       })
       .then(function() {
@@ -2307,7 +2512,11 @@ chrome.downloads.onChanged.addListener(function(delta) {
     var hosts = downloadHosts(item);
     var site  = findSiteRule(hosts, state.siteRules);
 
-    peekMagicBytes(url, item.filename || url, function(sniffed) {
+    // A small file can finish before onCreated has judged it. Wait for that, so both checks never log the same download
+    var firstCheck = pendingDecisions.get(delta.id) || Promise.resolve();
+    firstCheck.then(function() {
+      return new Promise(function(resolve) { peekMagicBytes(url, item.filename || url, resolve); });
+    }).then(function(sniffed) {
       if (!sniffed) return; // inconclusive sniff — absence of a magic-byte/text match is not evidence of spoofing, don't act on it
 
       function runMismatchCheck() {
@@ -2352,10 +2561,8 @@ chrome.downloads.onChanged.addListener(function(delta) {
         var declared = canonicalizeMime((item.mime || '').split(';')[0].trim().toLowerCase());
         var detected = sniffed.mime.toLowerCase();
 
-        // Only flag if the detected type genuinely contradicts the declared one.
-        if (!declared || declared === detected) return;
-        // Same top-level family (e.g. both image/) is not a meaningful mismatch — protects container formats whose magic bytes are indistinguishable from a plain zip.
-        if (declared.split('/')[0] === detected.split('/')[0]) return;
+        // Only act when the content proves the label wrong. Same check as in onCreated
+        if (!contentContradictsLabel(declared, sniffed)) return;
 
         /* A declared/detected mismatch is not by itself a reason to delete
          *  the file — it only matters if the DETECTED (real) type would
@@ -2365,22 +2572,27 @@ chrome.downloads.onChanged.addListener(function(delta) {
          *  server's declared Content-Type didn't match.
          */
         var decision = decideAccess(detected, hosts, state);
-        if (decision.allowed) {
-          if (getMimeRules(state).length > 0) {
-            appendLog(buildEntry(item, 'allowed',
-              'Magic bytes indicate "' + sniffed.label + '" (' + detected + '), differs from declared "' + declared + '", but ' + detected + ' is ' +
-                (state.mode === 'allowlist' ? 'in the allowlist' : 'not in the denylist'),
-              detected, decision.site));
-          }
-          return;
-        }
 
-        chrome.downloads.removeFile(item.id, function() {
-          void chrome.runtime.lastError;
-          var reason = 'Magic bytes indicate "' + sniffed.label + '" (' + detected + ') but server declared "' + declared + '" — possible MIME spoofing';
-          appendLog(buildEntry(item, 'blocked', reason, declared, decision.site));
-          if (state.notifyOn) notify('Spoofed Download Deleted', sniffed.label + '\nDeclared as: ' + declared);
-          console.info('[MIME Filter] SPOOF DETECTED, file deleted:', declared, '->', detected, url);
+        // When onCreated already found this wrong label, a blocked file is still deleted, but nothing is logged or shown again
+        return claimOnce(wrongLabelKey(delta.id, detected)).then(function(isFirst) {
+          if (decision.allowed) {
+            if (isFirst && getMimeRules(state).length > 0) {
+              appendLog(buildEntry(item, 'allowed',
+                'Magic bytes indicate "' + sniffed.label + '" (' + detected + '), differs from declared "' + declared + '", but ' + detected + ' is ' +
+                  (state.mode === 'allowlist' ? 'in the allowlist' : 'not in the denylist'),
+                detected, decision.site));
+            }
+            return;
+          }
+
+          chrome.downloads.removeFile(item.id, function() {
+            void chrome.runtime.lastError;
+            if (!isFirst) return;
+            var reason = 'Magic bytes indicate "' + sniffed.label + '" (' + detected + ') but server declared "' + declared + '" — possible MIME spoofing';
+            appendLog(buildEntry(item, 'blocked', reason, detected, decision.site));
+            if (state.notifyOn) notify('Spoofed Download Deleted', sniffed.label + '\nDeclared as: ' + declared);
+            console.info('[MIME Filter] SPOOF DETECTED, file deleted:', declared, '->', detected, url);
+          });
         });
       });
     });

@@ -62,7 +62,7 @@ function activeRules() {
   return state.mode === 'allowlist' ? state.allowlistRules : state.denylistRules;
 }
 
-// Full MIME type catalogue (677 types) used for live search
+// Full MIME type catalogue (935 types) used for live search
 
 const ALL_MIME_TYPES = [
   'application/andrew-inset',
@@ -513,6 +513,7 @@ const ALL_MIME_TYPES = [
   'application/x-bat',
   'application/x-bcpio',
   'application/x-bittorrent',
+  'application/x-blender',
   'application/x-blorb',
   'application/x-bzip',
   'application/x-bzip2',
@@ -800,6 +801,7 @@ const ALL_MIME_TYPES = [
   'image/vnd.wap.wbmp',
   'image/vnd.xiff',
   'image/webp',
+  'image/x-3ds',
   'image/x-adobe-dng',
   'image/x-award-bioslogo',
   'image/x-award-bmp',
@@ -861,8 +863,17 @@ const ALL_MIME_TYPES = [
   'inode/x-empty',
   'message/news',
   'message/rfc822',
+  'model/3mf',
+  'model/fbx',
+  'model/gltf+json',
+  'model/gltf-binary',
   'model/iges',
   'model/mesh',
+  'model/mtl',
+  'model/obj',
+  'model/ply',
+  'model/stl',
+  'model/vnd.collada+xml',
   'model/vnd.dwf',
   'model/vnd.gdl',
   'model/vnd.gtw',
@@ -912,12 +923,16 @@ const ALL_MIME_TYPES = [
   'text/x-bcpl',
   'text/x-c',
   'text/x-c++',
+  'text/x-csharp',
+  'text/x-dart',
   'text/x-diff',
   'text/x-fortran',
   'text/x-gawk',
+  'text/x-go',
   'text/x-info',
   'text/x-java',
   'text/x-java-source',
+  'text/x-kotlin',
   'text/x-lisp',
   'text/x-lua',
   'text/x-m4',
@@ -930,8 +945,11 @@ const ALL_MIME_TYPES = [
   'text/x-po',
   'text/x-python',
   'text/x-ruby',
+  'text/x-rust',
+  'text/x-scala',
   'text/x-script.python',
   'text/x-setext',
+  'text/x-swift',
   'text/x-tcl',
   'text/x-tex',
   'text/x-texinfo',
@@ -1335,6 +1353,11 @@ function renderSettings() {
   });
 }
 
+// The number comes from the manifest, so it is only changed in one place
+function renderVersion() {
+  el('app-version').textContent = `v${chrome.runtime.getManifest().version}`;
+}
+
 function renderAll() {
   renderToggle();
   renderModeSelector();
@@ -1344,6 +1367,7 @@ function renderAll() {
   renderLog();
   renderSettings();
   renderDocsOnly();
+  renderVersion();
 }
 
 // Tabs

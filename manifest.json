@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MIME Filter",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "description": "Intercept and filter browser downloads by MIME type. Allow or block file types with logging and notifications.",
   "author": "macbuildssys",
 
@@ -18,6 +18,10 @@
     "http://*/*",
     "https://*/*"
   ],
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'"
+  },
 
   "background": {
     "scripts": ["background.js"],
